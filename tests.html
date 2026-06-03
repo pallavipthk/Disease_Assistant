@@ -1,0 +1,1187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Disease AI Assistant</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #ff9a9e, #fad0c4, #fbc2eb, #a1c4fd, #c2e9fb, #d4fc79, #96e6a1);
+      background-size: 400% 400%;
+      animation: gradientBG 15s ease infinite;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 30px;
+    }
+
+    @keyframes gradientBG {
+      0% {background-position: 0% 50%;}
+      50% {background-position: 100% 50%;}
+      100% {background-position: 0% 50%;}
+    }
+
+    .container {
+      width: 100%;
+      max-width: 700px;
+      background: rgba(255, 255, 255, 0.8);
+      border-radius: 20px;
+      padding: 30px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+      backdrop-filter: blur(12px);
+    }
+
+    h1 {
+      text-align: center;
+      color: #333;
+      margin-bottom: 20px;
+    }
+
+    input {
+      width: 100%;
+      padding: 12px;
+      font-size: 16px;
+      border-radius: 10px;
+      border: 2px solid transparent;
+      outline: none;
+      margin-bottom: 20px;
+      transition: border 0.3s ease;
+    }
+
+    input:focus {
+      border: 2px solid #ff9a9e;
+      box-shadow: 0 0 12px rgba(255, 154, 158, 0.6);
+    }
+
+    .disease-list {
+  display: none;
+  grid-template-columns: 1fr;
+  gap: 15px;
+}
+.disease-list.active {
+  display: grid;
+}
+
+    .disease-card {
+      padding: 18px;
+      border-radius: 15px;
+      background: white;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+      border: 3px solid transparent;
+      background-clip: padding-box;
+      position: relative;
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    /* rainbow border */
+    .disease-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 15px;
+      padding: 3px;
+      background: linear-gradient(90deg, red, orange, yellow, green, blue, indigo, violet);
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+              mask-composite: exclude;
+      pointer-events: none;
+    }
+
+    .disease-card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+    }
+
+    .disease-card h2 {
+      margin: 0 0 10px;
+      color: #444;
+    }
+
+    .disease-card p {
+      margin: 5px 0;
+      color: #555;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1> Disease AI Assistant</h1>
+    <input type="text" id="search" placeholder="🔍 Search for a disease...">
+
+    <div id="results" class="disease-list"></div>
+  </div>
+
+  <script>
+   
+  // Disease categories: Viral, Bacterial, Parasitic, Fungal, Genetic, Autoimmune, Metabolic, Neurological, Others
+
+  // Example: Segregated and deduplicated (add more as needed)
+  const diseaseCategories = {
+    "Common": [
+      {
+        name: "Common Cold",
+        symptoms: "Sneezing, runny nose, sore throat, mild cough",
+        cure: "Rest, hydration, over-the-counter cold remedies",
+        remedy: "Warm fluids, honey, ginger tea"
+      },
+      {
+        name: "Influenza (Flu)",
+        symptoms: "Fever, chills, muscle aches, fatigue, cough",
+        cure: "Antiviral medications (if early), rest, fluids",
+        remedy: "Chicken soup, warm water with lemon and honey"
+      },
+      {
+        name: "Stomach Ache",
+        symptoms: "Abdominal pain, bloating, nausea",
+        cure: "Depends on cause; may include antacids or antibiotics",
+        remedy: "Ginger tea, peppermint tea, BRAT diet (bananas, rice, applesauce, toast)"
+      },
+      {
+        name: "Headache",
+        symptoms: "Pain in head or neck area",
+        cure: "Pain relievers (ibuprofen, acetaminophen), rest",
+        remedy: "Hydration, cold compress"
+      },
+      {
+        name: "Fever",
+        symptoms: "Elevated body temperature, sweating, chills",
+        cure: "Antipyretics (acetaminophen, ibuprofen), rest",
+        remedy: "Hydration, cool compress"
+      },
+      {
+        name: "Diarrhea",
+        symptoms: "Frequent loose or watery stools, abdominal cramps, dehydration",
+        cure: "ORS (oral rehydration solution), hydration, dietary adjustments",
+        remedy: "Banana, rice, yogurt, cumin water"
+      },
+      {
+        name: "Constipation",
+        symptoms: "Difficulty passing stools, infrequent bowel movements, bloating",
+        cure: "Fiber-rich diet, hydration, mild laxatives if needed",
+        remedy: "Warm water, prunes, flaxseed, papaya"
+      },
+      {
+        name: "Acidity (Heartburn)",
+        symptoms: "Burning sensation in chest, sour taste, bloating",
+        cure: "Antacids, dietary changes, avoid trigger foods",
+        remedy: "Cold milk, fennel seeds, ginger tea"
+      },
+      {
+        name: "Cough",
+        symptoms: "Persistent cough, throat irritation, chest discomfort",
+        cure: "Cough syrups, steam inhalation, lozenges",
+        remedy: "Honey, ginger, tulsi leaves"
+      },
+      {
+        name: "Sore Throat",
+        symptoms: "Pain or scratchiness in throat, difficulty swallowing",
+        cure: "Salt water gargle, pain relievers, lozenges",
+        remedy: "Warm salt water gargle, turmeric milk"
+      },
+      {
+        name: "Allergy",
+        symptoms: "Sneezing, runny nose, itchy eyes, skin rash",
+        cure: "Antihistamines, avoid allergens",
+        remedy: "Honey, steam inhalation, saline nasal rinse"
+      },
+      {
+        name: "Body Ache",
+        symptoms: "Generalized pain in muscles and joints, fatigue",
+        cure: "Pain relievers, rest, hydration",
+        remedy: "Warm compress, turmeric milk"
+      },
+      {
+        name: "Vomiting",
+        symptoms: "Nausea, expulsion of stomach contents, weakness",
+        cure: "Anti-emetics, hydration, rest",
+        remedy: "Ginger tea, lemon water, ORS"
+      },
+      {
+        name: "Dizziness",
+        symptoms: "Lightheadedness, feeling faint, imbalance",
+        cure: "Rest, hydration, treat underlying cause",
+        remedy: "Lemon water, glucose, lying down"
+      },
+      {
+        name: "Cold Sores",
+        symptoms: "Painful blisters around mouth, tingling, itching",
+        cure: "Antiviral creams, pain relievers",
+        remedy: "Aloe vera gel, cold compress"
+      }
+    ],
+    "Viral": [
+      {
+        name: "Covid-19",
+        symptoms: "Fever, cough, tiredness, loss of taste/smell, breathing difficulty",
+        cure: "Supportive care, antiviral drugs, oxygen therapy",
+        remedy: "Warm water, steam inhalation, kadha with ginger & tulsi"
+      },
+      {
+        name: "Flu (Influenza)",
+        symptoms: "Fever, chills, muscle aches, fatigue, cough",
+        cure: "Antiviral drugs, rest, hydration",
+        remedy: "Ginger tea, chicken soup, honey water"
+      },
+      {
+        name: "Chickenpox",
+        symptoms: "Fever, itchy rash with blisters, fatigue",
+        cure: "Supportive care, antiviral (if severe)",
+        remedy: "Neem bath, calamine lotion"
+      },
+      {
+        name: "Measles",
+        symptoms: "Fever, cough, runny nose, red eyes, rash",
+        cure: "Supportive care, Vitamin A supplements",
+        remedy: "Neem leaves paste, turmeric milk"
+      },
+      {
+        name: "Hepatitis A",
+        symptoms: "Jaundice, fatigue, nausea, abdominal pain",
+        cure: "Supportive care, hydration, rest",
+        remedy: "Sugarcane juice, turmeric milk"
+      },
+      {
+        name: "Hepatitis B",
+        symptoms: "Yellow skin/eyes, dark urine, joint pain",
+        cure: "Antiviral medications, liver support",
+        remedy: "Amla juice, papaya seeds"
+      },
+      {
+        name: "Hepatitis C",
+        symptoms: "Fatigue, jaundice, nausea, joint pain",
+        cure: "Antiviral therapy (DAAs)",
+        remedy: "Licorice root, ginger"
+      },
+      {
+        name: "Rabies",
+        symptoms: "Fever, headache, excess salivation, muscle spasms, paralysis, mental confusion",
+        cure: "Post-exposure prophylaxis (PEP) with rabies vaccine and immunoglobulin",
+        remedy: "No home remedy — seek immediate medical attention"
+      },
+      {
+        name: "Dengue",
+        symptoms: "High fever, joint pain, rashes, low platelet count",
+        cure: "Supportive treatment, fluids, platelet monitoring",
+        remedy: "Papaya leaf extract, giloy juice"
+      },
+      {
+        name: "Chikungunya",
+        symptoms: "High fever, joint pain, rash, headache",
+        cure: "Supportive care, pain relievers, fluids",
+        remedy: "Papaya leaf juice, turmeric milk, rest"
+      },
+      {
+        name: "Zika Virus",
+        symptoms: "Mild fever, rash, joint pain, red eyes",
+        cure: "Supportive care, rest, fluids",
+        remedy: "Hydration, rest"
+      },
+      {
+        name: "Ebola",
+        symptoms: "Fever, severe headache, muscle pain, weakness, fatigue, diarrhea, vomiting, unexplained bleeding",
+        cure: "Supportive care, experimental treatments",
+        remedy: "No home remedy — seek immediate medical attention"
+      },
+      {
+        name: "Mumps",
+        symptoms: "Swollen salivary glands, fever, headache, muscle aches, fatigue",
+        cure: "Supportive care, pain relievers, fluids",
+        remedy: "Warm compress, rest, hydration"
+      },
+      {
+        name: "Polio",
+        symptoms: "Fever, sore throat, headache, vomiting, paralysis (in severe cases)",
+        cure: "Supportive care, physical therapy",
+        remedy: "No home remedy — seek medical attention"
+      },
+      {
+        name: "HIV/AIDS",
+        symptoms: "Fever, fatigue, weight loss, recurrent infections",
+        cure: "Antiretroviral therapy (ART)",
+        remedy: "Healthy diet, regular exercise"
+      },
+      {
+        name: "Herpes Simplex",
+        symptoms: "Painful blisters/sores, itching, fever",
+        cure: "Antiviral medications (acyclovir, valacyclovir)",
+        remedy: "Cold compress, aloe vera gel"
+      },
+      {
+        name: "Rotavirus",
+        symptoms: "Severe diarrhea, vomiting, fever, abdominal pain (mostly in children)",
+        cure: "ORS, supportive care",
+        remedy: "ORS, rice water"
+      },
+      {
+        name: "Norovirus",
+        symptoms: "Vomiting, diarrhea, stomach pain, fever",
+        cure: "Supportive care, hydration",
+        remedy: "ORS, ginger tea"
+      },
+      {
+        name: "Japanese Encephalitis",
+        symptoms: "Fever, headache, vomiting, confusion, seizures",
+        cure: "Supportive care, hospitalization",
+        remedy: "No home remedy — seek medical attention"
+      },
+      {
+        name: "Yellow Fever",
+        symptoms: "Fever, chills, headache, jaundice, muscle pain",
+        cure: "Supportive care, hospitalization",
+        remedy: "No home remedy — seek medical attention"
+      },
+      {
+        name: "Hantavirus",
+        symptoms: "Fever, muscle aches, cough, shortness of breath",
+        cure: "Supportive care, oxygen therapy",
+        remedy: "No home remedy — seek medical attention"
+      },
+      {
+        name: "Hand, Foot and Mouth Disease",
+        symptoms: "Fever, mouth sores, skin rash on hands/feet",
+        cure: "Supportive care, pain relievers",
+        remedy: "Cold fluids, soft foods"
+      },
+      {
+        name: "Rubella (German Measles)",
+        symptoms: "Mild fever, rash, swollen lymph nodes",
+        cure: "Supportive care, rest",
+        remedy: "Neem leaves paste, turmeric milk"
+      },
+      {
+        name: "MERS (Middle East Respiratory Syndrome)",
+        symptoms: "Fever, cough, shortness of breath, muscle pain",
+        cure: "Supportive care, hospitalization",
+        remedy: "No home remedy — seek medical attention"
+      },
+      {
+        name: "SARS (Severe Acute Respiratory Syndrome)",
+        symptoms: "Fever, cough, difficulty breathing, muscle pain",
+        cure: "Supportive care, oxygen therapy",
+        remedy: "No home remedy — seek medical attention"
+      },
+      {
+        name: "Smallpox",
+        symptoms: "Fever, rash, blisters, fatigue",
+        cure: "No cure; supportive care",
+        remedy: "No home remedy — seek medical attention"
+      },
+      {
+        name: "West Nile Virus",
+        symptoms: "Fever, headache, body aches, skin rash, swollen lymph nodes",
+        cure: "Supportive care, pain relievers",
+        remedy: "Rest, hydration"
+      },
+      {
+        name: "Cytomegalovirus (CMV)",
+        symptoms: "Fever, sore throat, fatigue, swollen glands",
+        cure: "Antiviral medications (ganciclovir)",
+        remedy: "Rest, hydration"
+      },
+      {
+        name: "Respiratory Syncytial Virus (RSV)",
+        symptoms: "Cough, wheezing, fever, runny nose",
+        cure: "Supportive care, oxygen therapy (if severe)",
+        remedy: "Steam inhalation, honey water"
+      },
+      {
+        name: "Enterovirus",
+        symptoms: "Fever, rash, respiratory symptoms, gastrointestinal symptoms",
+        cure: "Supportive care, rest",
+        remedy: "ORS, rest"
+      },
+      {
+        name: "Parvovirus B19",
+        symptoms: "Fever, rash (slapped cheek), joint pain",
+        cure: "Supportive care, pain relievers",
+        remedy: "Rest, hydration"
+      },
+      {
+        name: "Ebola Virus Disease",
+        symptoms: "Fever, severe headache, muscle pain, weakness, fatigue, diarrhea, vomiting, unexplained bleeding",
+        cure: "Supportive care, experimental treatments",
+        remedy: "No home remedy — seek immediate medical attention"
+      },
+      {
+        name: "Lassa Fever",
+        symptoms: "Fever, weakness, headache, vomiting, diarrhea, muscle pain, chest pain",
+        cure: "Supportive care, ribavirin (antiviral)",
+        remedy: "No home remedy — seek immediate medical attention"
+      },
+      {
+        name: "Marburg Virus Disease",
+        symptoms: "Fever, chills, headache, muscle pain, rash, nausea, vomiting, diarrhea, bleeding",
+        cure: "Supportive care, experimental treatments",
+        remedy: "No home remedy — seek immediate medical attention"
+      },
+      {
+        name: "Crimean-Congo Hemorrhagic Fever",
+        symptoms: "Fever, muscle aches, dizziness, neck pain, backache, bleeding",
+        cure: "Supportive care, ribavirin (antiviral)",
+        remedy: "No home remedy — seek immediate medical attention"
+      },
+      {
+        name: "Rift Valley Fever",
+        symptoms: "Fever, weakness, back pain, dizziness, weight loss",
+        cure: "Supportive care",
+        remedy: "No home remedy — seek medical attention"
+      },
+      {
+        name: "Sin Nombre Virus (Hantavirus Pulmonary Syndrome)",
+        symptoms: "Fever, muscle aches, dizziness, chills, abdominal pain, cough, shortness of breath",
+        cure: "Supportive care, oxygen therapy",
+        remedy: "No home remedy — seek medical attention"
+      },
+      {
+        name: "Human T-cell Leukemia Virus (HTLV)",
+        symptoms: "Weakness, numbness, spasticity, bladder/bowel dysfunction (if symptomatic)",
+        cure: "No cure; supportive care",
+        remedy: "No home remedy — seek medical attention"
+      },
+      {
+        name: "Epstein-Barr Virus (EBV)",
+        symptoms: "Fatigue, fever, sore throat, swollen lymph nodes",
+        cure: "Supportive care, rest, fluids",
+        remedy: "Warm salt water gargle, rest"
+      },
+      {
+        name: "Coxsackievirus",
+        symptoms: "Fever, sore throat, rash, blisters on hands/feet/mouth",
+        cure: "Supportive care, pain relievers",
+        remedy: "Cold fluids, rest"
+      },
+      {
+        name: "Human Papillomavirus (HPV)",
+        symptoms: "Warts, may be asymptomatic, risk of cancer",
+        cure: "Removal of warts, vaccines, monitoring",
+        remedy: "No proven home remedy — seek medical advice"
+      },
+      {
+        name: "Molluscum Contagiosum",
+        symptoms: "Small, painless bumps on skin",
+        cure: "Usually resolves on its own, topical treatments",
+        remedy: "Neem paste, apple cider vinegar (consult doctor)"
+      },
+      {
+        name: "Rabies",
+        symptoms: "Fever, headache, excess salivation, muscle spasms, paralysis, mental confusion",
+        cure: "Post-exposure prophylaxis (PEP) with rabies vaccine and immunoglobulin",
+        remedy: "No home remedy — seek immediate medical attention"
+      },
+      {
+        name: "Human Parainfluenza Virus",
+        symptoms: "Cough, fever, runny nose, sore throat, croup in children",
+        cure: "Supportive care, hydration",
+        remedy: "Steam inhalation, honey water"
+      },
+      {
+        name: "Adenovirus",
+        symptoms: "Fever, sore throat, conjunctivitis, cough, diarrhea",
+        cure: "Supportive care, rest",
+        remedy: "ORS, rest"
+      },
+      {
+        name: "Human Herpesvirus 6 (HHV-6)",
+        symptoms: "High fever, rash (roseola in infants)",
+        cure: "Supportive care, fever management",
+        remedy: "Cold compress, rest"
+      },
+      {
+        name: "Human Herpesvirus 7 (HHV-7)",
+        symptoms: "Fever, rash, respiratory symptoms (mostly in children)",
+        cure: "Supportive care",
+        remedy: "Rest, hydration"
+      },
+      {
+        name: "Human Herpesvirus 8 (HHV-8)",
+        symptoms: "Kaposi's sarcoma (purple skin lesions), lymphadenopathy",
+        cure: "Antiviral therapy, chemotherapy (for Kaposi's sarcoma)",
+        remedy: "No home remedy — seek medical attention"
+      },
+      {
+        name: "Simian Virus 40 (SV40)",
+        symptoms: "Usually asymptomatic in humans",
+        cure: "No treatment required",
+        remedy: "No remedy needed"
+      },
+      {
+        name: "Borna Disease Virus",
+        symptoms: "Neuropsychiatric symptoms (rare in humans)",
+        cure: "Supportive care",
+        remedy: "No home remedy — seek medical attention"
+      },
+      {
+        name: "Human Metapneumovirus",
+        symptoms: "Cough, fever, nasal congestion, wheezing",
+        cure: "Supportive care, oxygen therapy (if severe)",
+        remedy: "Steam inhalation, honey water"
+      }
+      // ... add more viral diseases
+    ],
+    "Bacterial": [
+      {
+        name: "Tuberculosis",
+        symptoms: "Persistent cough, weight loss, night sweats, fever",
+        cure: "Long-term antibiotics (6–9 months)",
+        remedy: "Garlic, Indian gooseberry, tulsi leaves"
+      },
+      {
+        name: "Typhoid",
+        symptoms: "High fever, abdominal pain, weakness, constipation/diarrhea",
+        cure: "Antibiotics (ciprofloxacin, azithromycin)",
+        remedy: "ORS, pomegranate juice, cloves water"
+      },
+      {
+        name: "Cholera",
+        symptoms: "Severe diarrhea, dehydration, vomiting",
+        cure: "ORS, IV fluids, antibiotics",
+        remedy: "Lemon water, rice water, mint juice"
+      },
+      {
+        name: "Pneumonia",
+        symptoms: "Cough with phlegm, fever, chest pain, difficulty breathing",
+        cure: "Antibiotics, antivirals, oxygen therapy",
+        remedy: "Garlic soup, tulsi tea, honey"
+      },
+      {
+        name: "Bronchitis",
+        symptoms: "Cough with mucus, chest congestion, fatigue",
+        cure: "Antibiotics (if bacterial), rest, fluids",
+        remedy: "Ginger tea, honey with warm water"
+      },
+      {
+        name: "Leprosy (Hansen’s Disease)",
+        symptoms: "Skin lesions, numbness, muscle weakness",
+        cure: "Multi-drug antibiotic therapy",
+        remedy: "No proven home remedy — medical treatment required"
+      },
+      {
+        name: "Plague",
+        symptoms: "Fever, chills, weakness, swollen lymph nodes",
+        cure: "Antibiotics (streptomycin, gentamicin, doxycycline)",
+        remedy: "No home remedy — seek immediate medical attention"
+      },
+      {
+        name: "Diphtheria",
+        symptoms: "Sore throat, fever, swollen glands, thick gray membrane in throat",
+        cure: "Antitoxin, antibiotics (erythromycin, penicillin)",
+        remedy: "No home remedy — seek immediate medical attention"
+      },
+      {
+        name: "Whooping Cough (Pertussis)",
+        symptoms: "Severe coughing fits, whooping sound, vomiting after coughing",
+        cure: "Antibiotics (azithromycin, erythromycin)",
+        remedy: "Honey (for children over 1 year), steam inhalation"
+      },
+      {
+        name: "Tetanus",
+        symptoms: "Muscle stiffness, jaw lock, difficulty swallowing",
+        cure: "Antitoxin, antibiotics, muscle relaxants",
+        remedy: "No home remedy — seek immediate medical attention"
+      },
+      {
+        name: "Scarlet Fever",
+        symptoms: "Red rash, sore throat, fever, strawberry tongue",
+        cure: "Antibiotics (penicillin, amoxicillin)",
+        remedy: "Warm salt water gargle, honey lemon tea"
+      },
+      {
+        name: "Meningitis (Bacterial)",
+        symptoms: "Severe headache, neck stiffness, fever, confusion",
+        cure: "Antibiotics, corticosteroids",
+        remedy: "No home remedy — seek immediate medical attention"
+      },
+      {
+        name: "Syphilis",
+        symptoms: "Sores, rash, fever, swollen lymph nodes",
+        cure: "Antibiotics (penicillin)",
+        remedy: "No home remedy — seek medical attention"
+      },
+      {
+        name: "Gonorrhea",
+        symptoms: "Painful urination, discharge, pelvic pain",
+        cure: "Antibiotics (ceftriaxone, azithromycin)",
+        remedy: "No home remedy — seek medical attention"
+      },
+      {
+        name: "Strep Throat",
+        symptoms: "Sore throat, fever, swollen tonsils, headache",
+        cure: "Antibiotics (penicillin, amoxicillin)",
+        remedy: "Warm salt water gargle, honey tea"
+      },
+      {
+        name: "Lyme Disease",
+        symptoms: "Bull’s-eye rash, fever, joint pain, fatigue",
+        cure: "Antibiotics (doxycycline, amoxicillin)",
+        remedy: "No home remedy — seek medical attention"
+      },
+      {
+        name: "Brucellosis",
+        symptoms: "Fever, sweats, joint pain, fatigue",
+        cure: "Antibiotics (doxycycline, rifampin)",
+        remedy: "No home remedy — seek medical attention"
+      },
+      {
+        name: "Legionnaires’ Disease",
+        symptoms: "Fever, cough, muscle aches, shortness of breath",
+        cure: "Antibiotics (azithromycin, levofloxacin)",
+        remedy: "No home remedy — seek medical attention"
+      },
+      {
+        name: "Shigellosis",
+        symptoms: "Diarrhea (often bloody), fever, stomach cramps",
+        cure: "Antibiotics (ciprofloxacin, azithromycin)",
+        remedy: "ORS, hydration"
+      },
+      {
+        name: "Salmonellosis",
+        symptoms: "Diarrhea, fever, abdominal cramps, vomiting",
+        cure: "Supportive care, antibiotics (if severe)",
+        remedy: "ORS, hydration"
+      },
+      {
+        name: "Botulism",
+        symptoms: "Muscle weakness, difficulty swallowing, blurred vision",
+        cure: "Antitoxin, supportive care",
+        remedy: "No home remedy — seek immediate medical attention"
+      },
+      {
+        name: "Campylobacteriosis",
+        symptoms: "Diarrhea, fever, abdominal pain, nausea",
+        cure: "Supportive care, antibiotics (if severe)",
+        remedy: "ORS, hydration"
+      },
+      {
+        name: "Anthrax",
+        symptoms: "Skin sores, fever, chest pain, difficulty breathing",
+        cure: "Antibiotics (ciprofloxacin, doxycycline)",
+        remedy: "No home remedy — seek immediate medical attention"
+      },
+      {
+        name: "Bacterial Endocarditis",
+        symptoms: "Fever, chills, heart murmur, fatigue",
+        cure: "IV antibiotics, surgery (if needed)",
+        remedy: "No home remedy — seek medical attention"
+      },
+      {
+        name: "Bacterial Conjunctivitis (Pink Eye)",
+        symptoms: "Red eyes, discharge, itching, swelling",
+        cure: "Antibiotic eye drops",
+        remedy: "Cold compress, clean eyelids"
+      },
+      {
+        name: "Otitis Media (Ear Infection)",
+        symptoms: "Ear pain, fever, irritability, hearing loss",
+        cure: "Antibiotics (if bacterial), pain relievers",
+        remedy: "Warm compress, rest"
+      }
+      // ... add more bacterial diseases
+    ],
+    "Parasitic": [
+      {
+        name: "Malaria",
+        symptoms: "Fever with chills, sweating, headache, vomiting",
+        cure: "Antimalarial medications (chloroquine, artemisinin)",
+        remedy: "Neem leaves, papaya leaf juice"
+      },
+      {
+        name: "Filariasis",
+        symptoms: "Swelling of limbs, fever, skin thickening, pain",
+        cure: "Antifilarial medications (diethylcarbamazine, ivermectin)",
+        remedy: "Elevation of affected limb, hygiene, exercise"
+      },
+      {
+        name: "Kala-azar (Visceral Leishmaniasis)",
+        symptoms: "Fever, weight loss, enlarged spleen/liver, anemia",
+        cure: "Antileishmanial drugs (amphotericin B, miltefosine)",
+        remedy: "No home remedy — medical treatment required"
+      },
+      {
+        name: "Amoebiasis",
+        symptoms: "Abdominal pain, diarrhea (may be bloody), fever",
+        cure: "Antiprotozoal drugs (metronidazole, tinidazole)",
+        remedy: "ORS, hydration, avoid contaminated food/water"
+      },
+      {
+        name: "Giardiasis",
+        symptoms: "Diarrhea, abdominal cramps, bloating, nausea",
+        cure: "Antiprotozoal drugs (metronidazole, tinidazole)",
+        remedy: "ORS, hydration, avoid contaminated water"
+      },
+      {
+        name: "Ascariasis",
+        symptoms: "Abdominal pain, nausea, vomiting, worms in stool",
+        cure: "Anthelmintic drugs (albendazole, mebendazole)",
+        remedy: "Hygiene, deworming, avoid contaminated food"
+      },
+      {
+        name: "Schistosomiasis",
+        symptoms: "Rash, fever, chills, muscle aches, blood in urine/stool",
+        cure: "Antiparasitic drugs (praziquantel)",
+        remedy: "Avoid swimming in contaminated water"
+      },
+      {
+        name: "Taeniasis (Tapeworm Infection)",
+        symptoms: "Mild abdominal symptoms, weight loss, worms in stool",
+        cure: "Anthelmintic drugs (praziquantel, niclosamide)",
+        remedy: "Properly cook meat, hygiene"
+      },
+      {
+        name: "Trichomoniasis",
+        symptoms: "Genital itching, discharge, pain during urination",
+        cure: "Antiprotozoal drugs (metronidazole, tinidazole)",
+        remedy: "Safe sex practices, hygiene"
+      },
+      {
+        name: "Toxoplasmosis",
+        symptoms: "Flu-like symptoms, muscle aches, swollen lymph nodes",
+        cure: "Antiparasitic drugs (pyrimethamine, sulfadiazine)",
+        remedy: "Avoid undercooked meat, wash hands after handling cats"
+      }
+      // ... add more parasitic diseases
+    ],
+    "Fungal": [
+      {
+        name: "Ringworm",
+        symptoms: "Red, circular rash with clear center, itching",
+        cure: "Antifungal creams (clotrimazole, terbinafine)",
+        remedy: "Keep area dry, apply tea tree oil"
+      },
+      {
+        name: "Candidiasis (Yeast Infection)",
+        symptoms: "Itching, redness, discharge in genital area",
+        cure: "Antifungal medications (fluconazole)",
+        remedy: "Yogurt application, coconut oil"
+      },
+      {
+        name: "Aspergillosis",
+        symptoms: "Cough, wheezing, shortness of breath, fever (in immunocompromised)",
+        cure: "Antifungal medications (voriconazole, amphotericin B)",
+        remedy: "Avoid mold exposure, maintain good hygiene"
+      },
+      {
+        name: "Histoplasmosis",
+        symptoms: "Fever, cough, chest pain, fatigue",
+        cure: "Antifungal drugs (itraconazole, amphotericin B)",
+        remedy: "Avoid bird/bat droppings, wear masks in endemic areas"
+      },
+      {
+        name: "Cryptococcosis",
+        symptoms: "Headache, fever, confusion (if affecting brain), cough",
+        cure: "Antifungal medications (fluconazole, amphotericin B)",
+        remedy: "No home remedy — seek medical attention"
+      },
+      {
+        name: "Mucormycosis (Black Fungus)",
+        symptoms: "Facial swelling, headache, nasal congestion, black lesions",
+        cure: "Antifungal drugs (amphotericin B), surgical removal",
+        remedy: "No home remedy — seek immediate medical attention"
+      },
+      {
+        name: "Tinea Versicolor",
+        symptoms: "Discolored patches on skin, mild itching",
+        cure: "Antifungal creams/shampoos (selenium sulfide, ketoconazole)",
+        remedy: "Keep skin dry, use antifungal soap"
+      },
+      {
+        name: "Onychomycosis (Nail Fungus)",
+        symptoms: "Thickened, discolored nails, brittleness",
+        cure: "Oral/topical antifungal medications",
+        remedy: "Tea tree oil, keep nails dry and trimmed"
+      },
+      {
+        name: "Sporotrichosis",
+        symptoms: "Small bumps on skin, may ulcerate",
+        cure: "Antifungal drugs (itraconazole)",
+        remedy: "Protect skin from cuts, wear gloves when gardening"
+      },
+      {
+        name: "Coccidioidomycosis (Valley Fever)",
+        symptoms: "Fever, cough, chest pain, fatigue",
+        cure: "Antifungal drugs (fluconazole, itraconazole)",
+        remedy: "Avoid dusty areas, wear masks in endemic regions"
+      },
+      {
+        name: "Blastomycosis",
+        symptoms: "Cough, fever, chest pain, skin lesions",
+        cure: "Antifungal drugs (itraconazole, amphotericin B)",
+        remedy: "Avoid exposure to moist soil and decaying wood"
+      },
+      {
+        name: "Candida Auris",
+        symptoms: "Fever, chills, bloodstream infection (in hospitalized patients)",
+        cure: "Antifungal medications (echinocandins)",
+        remedy: "No home remedy — seek medical attention"
+      },
+      {
+        name: "Pityriasis Rosea",
+        symptoms: "Oval, scaly rash, mild itching",
+        cure: "Usually self-resolves; topical steroids for itching",
+        remedy: "Oatmeal bath, calamine lotion"
+      },
+      {
+        name: "Fungal Sinusitis",
+        symptoms: "Nasal congestion, facial pain, headache",
+        cure: "Antifungal medications, surgery (if severe)",
+        remedy: "Steam inhalation, saline nasal rinse"
+      },
+      {
+        name: "Fungal Keratitis",
+        symptoms: "Eye pain, redness, blurred vision, discharge",
+        cure: "Antifungal eye drops, oral antifungals",
+        remedy: "No home remedy — seek medical attention"
+      },
+      {
+        name: "Jock Itch (Tinea Cruris)",
+        symptoms: "Itchy, red rash in groin area",
+        cure: "Antifungal creams (terbinafine, clotrimazole)",
+        remedy: "Keep area dry, wear loose clothing"
+      },
+      {
+        name: "Athlete’s Foot (Tinea Pedis)",
+        symptoms: "Itching, burning, cracked skin between toes",
+        cure: "Antifungal creams (miconazole, terbinafine)",
+        remedy: "Keep feet dry, change socks regularly"
+      },
+      {
+        name: "Tinea Capitis (Scalp Ringworm)",
+        symptoms: "Scaly patches, hair loss, itching on scalp",
+        cure: "Oral antifungal medications (griseofulvin, terbinafine)",
+        remedy: "Medicated shampoo, avoid sharing combs"
+      },
+      {
+        name: "Tinea Barbae",
+        symptoms: "Red, scaly patches in beard area, hair loss",
+        cure: "Oral antifungal medications",
+        remedy: "Keep beard area clean, avoid shaving infected skin"
+      },
+      {
+        name: "Tinea Faciei",
+        symptoms: "Red, scaly patches on face, mild itching",
+        cure: "Topical antifungal creams",
+        remedy: "Keep skin clean, avoid scratching"
+      },
+      {
+        name: "Fungal Pneumonia",
+        symptoms: "Cough, fever, chest pain, difficulty breathing",
+        cure: "Antifungal medications (amphotericin B, itraconazole)",
+        remedy: "No home remedy — seek medical attention"
+      },
+      {
+        name: "Penicilliosis",
+        symptoms: "Fever, weight loss, skin lesions (in immunocompromised)",
+        cure: "Antifungal drugs (itraconazole, amphotericin B)",
+        remedy: "No home remedy — seek medical attention"
+      },
+      // ... add more fungal diseases
+    ],
+    "Genetic": [
+      {
+        name: "Sickle Cell Anemia",
+        symptoms: "Fatigue, pain episodes, anemia, jaundice",
+        cure: "No cure; supportive care, blood transfusions, hydroxyurea",
+        remedy: "Folic acid-rich foods, hydration"
+      },
+      {
+        name: "Cystic Fibrosis",
+        symptoms: "Chronic cough, lung infections, poor growth, salty skin",
+        cure: "No cure; airway clearance, enzyme supplements, antibiotics",
+        remedy: "High-calorie diet, chest physiotherapy"
+      },
+      {
+        name: "Thalassemia",
+        symptoms: "Fatigue, anemia, bone deformities, growth delays",
+        cure: "No cure; blood transfusions, iron chelation, bone marrow transplant",
+        remedy: "Folic acid supplements, avoid iron-rich foods"
+      },
+      {
+        name: "Hemophilia",
+        symptoms: "Excessive bleeding, easy bruising, joint pain",
+        cure: "No cure; clotting factor replacement therapy",
+        remedy: "Avoid injury, gentle exercise"
+      },
+      {
+        name: "Down Syndrome",
+        symptoms: "Developmental delays, intellectual disability, distinct facial features",
+        cure: "No cure; supportive therapies, early intervention",
+        remedy: "Physical, speech, and occupational therapy"
+      },
+      {
+        name: "Huntington’s Disease",
+        symptoms: "Involuntary movements, mood changes, cognitive decline",
+        cure: "No cure; medications for symptoms, supportive care",
+        remedy: "Physical therapy, balanced diet"
+      },
+      {
+        name: "Duchenne Muscular Dystrophy",
+        symptoms: "Muscle weakness, difficulty walking, heart/lung problems",
+        cure: "No cure; physical therapy, corticosteroids",
+        remedy: "Physical therapy, assistive devices"
+      },
+      {
+        name: "Phenylketonuria (PKU)",
+        symptoms: "Intellectual disability, seizures, behavioral problems (if untreated)",
+        cure: "No cure; strict low-phenylalanine diet",
+        remedy: "Special diet, regular monitoring"
+      },
+      {
+        name: "Tay-Sachs Disease",
+        symptoms: "Loss of motor skills, seizures, vision/hearing loss (in infants)",
+        cure: "No cure; supportive care",
+        remedy: "Physical therapy, symptom management"
+      },
+      {
+        name: "Marfan Syndrome",
+        symptoms: "Tall stature, long limbs, heart problems, eye issues",
+        cure: "No cure; medications, surgery for heart/aorta",
+        remedy: "Regular checkups, avoid strenuous activity"
+      }
+      // Add genetic diseases here
+    ],
+    "Autoimmune": [
+      {
+        name: "Rheumatoid Arthritis",
+        symptoms: "Joint pain, swelling, fatigue",
+        cure: "DMARDs, biologics",
+        remedy: "Turmeric, omega-3 fatty acids"
+      },
+      {
+        name: "Multiple Sclerosis (MS)",
+        symptoms: "Numbness, weakness, vision problems",
+        cure: "Immunomodulatory drugs",
+        remedy: "Vitamin D, omega-3 fatty acids"
+      },
+      {
+        name: "Crohn’s Disease",
+        symptoms: "Abdominal pain, diarrhea, weight loss",
+        cure: "Anti-inflammatory drugs, immunosuppressants",
+        remedy: "Turmeric, aloe vera juice"
+      },
+      {
+        name: "Ulcerative Colitis",
+        symptoms: "Bloody diarrhea, abdominal pain, urgency",
+        cure: "Aminosalicylates, corticosteroids",
+        remedy: "Probiotics, turmeric"
+      }
+      // ... add more autoimmune diseases
+    ],
+    "Metabolic": [
+      {
+        name: "Diabetes",
+        symptoms: "Increased thirst, frequent urination, fatigue, blurred vision",
+        cure: "Insulin therapy, diet control, regular exercise",
+        remedy: "Bitter gourd juice, fenugreek seeds, cinnamon water"
+      },
+      {
+        name: "Obesity",
+        symptoms: "Excess body fat, breathlessness, fatigue",
+        cure: "Diet control, exercise, weight-loss surgery",
+        remedy: "Green tea, lemon water, honey with warm water"
+      },
+      {
+        name: "Hypothyroidism",
+        symptoms: "Fatigue, weight gain, cold intolerance",
+        cure: "Levothyroxine",
+        remedy: "Iodine-rich foods like seaweed"
+      },
+      {
+        name: "Hyperthyroidism",
+        symptoms: "Weight loss, heat intolerance, anxiety",
+        cure: "Antithyroid meds, radioactive iodine",
+        remedy: "Avoid excess iodine"
+      }
+      // ... add more metabolic diseases
+    ],
+    "Neurological": [
+      {
+        name: "Migraine",
+        symptoms: "Severe headache, nausea, sensitivity to light/sound",
+        cure: "Pain relievers, triptans",
+        remedy: "Peppermint oil, ginger tea"
+      },
+      {
+        name: "Epilepsy",
+        symptoms: "Recurrent seizures",
+        cure: "Antiepileptic drugs",
+        remedy: "Magnesium-rich foods, ketogenic diet"
+      },
+      {
+        name: "Alzheimer’s Disease",
+        symptoms: "Memory loss, confusion, difficulty thinking",
+        cure: "No cure; medications to slow progression",
+        remedy: "Coconut oil, walnuts"
+      },
+      {
+        name: "Parkinson’s Disease",
+        symptoms: "Tremors, slow movement, stiffness",
+        cure: "Levodopa, dopamine agonists",
+        remedy: "Green tea, vitamin E-rich foods"
+      }
+      // ... add more neurological diseases
+    ],
+    "Others": [
+      {
+        name: "Scurvy",
+        symptoms: "Fatigue, swollen gums, joint pain, anemia",
+        cure: "Vitamin C supplementation",
+        remedy: "Citrus fruits, amla, guava"
+      },
+      {
+        name: "Beriberi",
+        symptoms: "Weakness, swelling, difficulty breathing, heart problems",
+        cure: "Vitamin B1 (thiamine) supplementation",
+        remedy: "Whole grains, legumes, nuts"
+      },
+      {
+        name: "Rickets",
+        symptoms: "Bone pain, delayed growth, skeletal deformities",
+        cure: "Vitamin D supplementation, calcium",
+        remedy: "Sunlight exposure, dairy products"
+      },
+      {
+        name: "Goiter",
+        symptoms: "Swelling in neck, difficulty swallowing/breathing",
+        cure: "Iodine supplementation, thyroid medications",
+        remedy: "Iodized salt, seaweed"
+      },
+      {
+        name: "Heat Stroke",
+        symptoms: "High body temperature, confusion, nausea, rapid pulse",
+        cure: "Immediate cooling, hydration, medical attention",
+        remedy: "Cool environment, fluids"
+      },
+      {
+        name: "Dehydration",
+        symptoms: "Thirst, dry mouth, dizziness, dark urine",
+        cure: "Fluid replacement, electrolytes",
+        remedy: "ORS, coconut water"
+      },
+      {
+        name: "Anemia (Iron Deficiency)",
+        symptoms: "Fatigue, pale skin, weakness, shortness of breath",
+        cure: "Iron supplements, dietary changes",
+        remedy: "Spinach, jaggery, beetroot"
+      },
+      {
+        name: "Scabies",
+        symptoms: "Intense itching, rash, small blisters",
+        cure: "Topical scabicides (permethrin), oral ivermectin",
+        remedy: "Neem oil, tea tree oil"
+      },
+      {
+        name: "Psoriasis",
+        symptoms: "Red, scaly skin patches, itching, joint pain",
+        cure: "Topical steroids, phototherapy, immunosuppressants",
+        remedy: "Aloe vera gel, coconut oil"
+      },
+      {
+        name: "Eczema (Atopic Dermatitis)",
+        symptoms: "Dry, itchy, inflamed skin",
+        cure: "Moisturizers, topical steroids, antihistamines",
+        remedy: "Oatmeal bath, coconut oil"
+      },
+      {
+        name: "Asthma",
+        symptoms: "Wheezing, shortness of breath, chest tightness",
+        cure: "Inhalers, bronchodilators, steroids",
+        remedy: "Steam inhalation, ginger tea"
+      },
+      {
+        name: "Allergic Rhinitis",
+        symptoms: "Sneezing, runny nose, itchy eyes",
+        cure: "Antihistamines, nasal steroids",
+        remedy: "Saline nasal rinse, honey"
+      },
+      {
+        name: "Glaucoma",
+        symptoms: "Vision loss, eye pain, halos around lights",
+        cure: "Eye drops, surgery, laser therapy",
+        remedy: "Regular eye checkups"
+      },
+      {
+        name: "Cataract",
+        symptoms: "Cloudy vision, glare, difficulty seeing at night",
+        cure: "Surgical removal of lens",
+        remedy: "Healthy diet, sunglasses"
+      },
+      {
+        name: "Otitis Externa (Swimmer’s Ear)",
+        symptoms: "Ear pain, itching, discharge",
+        cure: "Antibiotic ear drops, pain relievers",
+        remedy: "Keep ears dry, avoid swimming in dirty water"
+      },
+      {
+        name: "Gout",
+        symptoms: "Joint pain, swelling, redness (often big toe)",
+        cure: "Medications (allopurinol, colchicine), dietary changes",
+        remedy: "Cherries, hydration, avoid purine-rich foods"
+      },
+      {
+        name: "Osteoporosis",
+        symptoms: "Bone fractures, back pain, loss of height",
+        cure: "Calcium, vitamin D, bisphosphonates",
+        remedy: "Weight-bearing exercise, dairy products"
+      },
+      {
+        name: "Peptic Ulcer",
+        symptoms: "Abdominal pain, bloating, nausea",
+        cure: "Antacids, antibiotics (if H. pylori), proton pump inhibitors",
+        remedy: "Banana, cold milk, avoid spicy foods"
+      },
+      {
+        name: "Gallstones",
+        symptoms: "Abdominal pain, nausea, vomiting, jaundice",
+        cure: "Surgical removal, medications to dissolve stones",
+        remedy: "Low-fat diet, regular meals"
+      },
+      {
+        name: "Kidney Stones",
+        symptoms: "Severe flank pain, blood in urine, nausea",
+        cure: "Pain management, hydration, surgical removal (if needed)",
+        remedy: "Lemon juice, plenty of water"
+      }
+      // Add other diseases here
+    ]
+  };
+
+
+
+   const search = document.getElementById("search");
+const results = document.getElementById("results");
+
+search.addEventListener("input", () => {
+  const query = search.value.toLowerCase();
+  results.innerHTML = "";
+  
+  let found = [];
+  for (let category in diseaseCategories) {
+    found.push(...diseaseCategories[category].filter(d =>
+      d.name.toLowerCase().includes(query)
+    ));
+  }
+  
+  if (query && found.length) {
+    results.classList.add("active");
+    found.forEach(disease => {
+      const card = document.createElement("div");
+      card.className = "disease-card";
+      card.innerHTML = `
+        <h2>${disease.name}</h2>
+        <p><strong>Symptoms:</strong> ${disease.symptoms}</p>
+        <p><strong>Cure:</strong> ${disease.cure}</p>
+        <p><strong>Home Remedy:</strong> ${disease.remedy}</p>
+      `;
+      results.appendChild(card);
+    });
+  } else {
+    results.classList.remove("active");
+  }
+});
+
+  </script>
+</body>
+</html>
